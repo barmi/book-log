@@ -1,0 +1,75 @@
+name: Register Book from Issue
+
+on:
+  issues:
+    types: [opened, labeled]
+
+permissions:
+  contents: write
+  issues: write
+  pages: write
+  id-token: write
+
+jobs:
+  register:
+    if: >-
+      contains(github.event.issue.labels.*.name, 'add-book') &&
+      github.event.issue.state == 'open' &&
+      github.event.issue.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    outputs:
+      registered: ${{ steps.commit.outputs.pushed }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Generate book Markdown from Issue
+        id: register
+        env:
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+          ALADIN_TTB_KEY: ${{ secrets.ALADIN_TTB_KEY }}
+          KAKAO_REST_API_KEY: ${{ secrets.KAKAO_REST_API_KEY }}
+        run: python3 scripts/register_from_issue.py
+
+      - name: Commit and push new book
+        id: commit
+        env:
+          BOOK_TITLE: ${{ steps.register.outputs.book_title }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add books/ data/books.json README.md
+          if git diff --cached --quiet; then
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "Add book: ${BOOK_TITLE}"
+            git push origin HEAD:main
+            echo "pushed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Comment and close issue
+        if: steps.commit.outputs.pushed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FILE_PATH: ${{ steps.register.outputs.file_path }}
+          BOOK_TITLE: ${{ steps.register.outputs.book_title }}
+        run: |
+          gh issue comment "${{ github.event.issue.number }}" --body "✅ **${BOOK_TITLE}** 등록 완료!
+          - 파일: \`${FILE_PATH}\`
+          - GitHub Pages가 곧 자동 배포됩니다: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/"
+          gh issue close "${{ github.event.issue.number }}" --reason completed
+
+  deploy-pages:
+    needs: register
+    if: needs.register.outputs.registered == 'true'
+    uses: ./.github/workflows/pages.yml
+    permissions:
+      contents: read
+      pages: write
+      id-token: write

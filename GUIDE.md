@@ -6,12 +6,16 @@
 
 ## 1. 기본 구조와 동작 방식
 
+- **웹 메뉴 구성** (`https://barmi.github.io/book-log/`):
+  - **서재 (`#shelf`)**: 전체 도서 표지 그리드, 상태·연도·형태 필터, 검색·정렬, 상세 모달
+  - **독서 달력 (`#calendar`)**: 월간 표지 캘린더, 연간 월별 완독 현황 바, 완독일/시작일 전환
+  - **책 찾기 · 등록 (`#discover`)**: ISBN 표지 즉시 미리보기, 제목·저자 검색 및 표지·정보 비교, GitHub 이슈 자동 등록 & 새 MD 파일 원클릭 생성
 - **원본 데이터(Single Source of Truth)**: `books/` 하위 연도·상태별 마크다운 파일 (책 1권 = 1파일, 100% ASCII 파일명)
   ```text
   books/
   ├── README.md                              # 자동 생성되는 전체 도서 인덱스 (제목·저자·링크)
   ├── _template.md                           # 새 책 작성용 템플릿 (빌드 제외)
-  ├── 2026/2026-11-28-9788937460777.md       # 연도별 완독 도서 (YYYY/YYYY-MM-DD-ISBN.md)
+  ├── 2026/2026-11-28-9791139721973.md       # 연도별 완독 도서 (YYYY/YYYY-MM-DD-ISBN.md)
   ├── 2025/...
   ├── 2024/...
   ├── reading/2026-08-01-9788925588711.md    # 읽는 중인 책
@@ -19,8 +23,9 @@
   └── dropped/2026-01-19-9791191114768.md    # 중단한 책
   ```
 - **자동 생성 파일**: `data/books.json`, `books/README.md`, `README.md` 통계 영역
-- **자동 배포**: `main` 브랜치에 푸시하면 `.github/workflows/pages.yml`이 자동으로 `python3 scripts/build.py --no-readme`를 실행한 뒤 `https://barmi.github.io/book-log/`에 배포합니다.
-  - `build.py`는 `books/**/*.md`를 재귀 탐색하므로, GitHub 웹 UI에서 `reading/` 안의 파일을 완독으로 수정하기만 해도 사이트는 즉시 반영됩니다. 나중에 로컬에서 `python3 scripts/build.py --organize`를 한 번 실행하면 파일도 해당 연도 폴더로 자동 이동됩니다.
+- **자동 배포 & 이슈 자동 등록 (IssueOps)**:
+  - `main` 브랜치에 푸시하면 `.github/workflows/pages.yml`이 자동으로 `data/books.json`을 빌드해 GitHub Pages에 배포합니다.
+  - 저장소 소유자(`barmi`)가 `add-book` 라벨 이슈([새 책 등록 폼](https://github.com/barmi/book-log/issues/new?template=add-book.yml))에 ISBN-13을 등록하면 `.github/workflows/issue-add-book.yml`이 자동으로 표지·도서 정보를 조회해 `books/`에 마크다운을 커밋하고, 이슈를 닫은 뒤 GitHub Pages까지 자동 배포합니다.
 
 ---
 

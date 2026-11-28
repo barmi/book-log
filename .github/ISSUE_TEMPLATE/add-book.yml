@@ -1,0 +1,91 @@
+name: 새 책 등록 (ISBN)
+description: ISBN-13 또는 서점 링크를 입력하면 표지·도서 정보를 자동으로 가져와 마크다운을 생성하고 GitHub Pages에 배포합니다.
+title: "[Book] "
+labels:
+  - add-book
+body:
+  - type: markdown
+    attributes:
+      value: |
+        ISBN-13을 입력하고 이슈를 등록하면 GitHub Actions가 알라딘·교보문고에서 표지와 도서 정보를 자동으로 조회해 `books/`에 마크다운 파일을 생성하고 GitHub Pages에 배포합니다.
+  - type: input
+    id: isbn
+    attributes:
+      label: ISBN-13
+      description: 하이픈 없이 13자리 숫자 (예: 9788954695978)
+      placeholder: "9788954695978"
+    validations:
+      required: false
+  - type: input
+    id: url
+    attributes:
+      label: 서점 링크 (선택)
+      description: ISBN 대신 알라딘·예스24·교보문고 상품 URL을 넣어도 됩니다.
+      placeholder: "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=..."
+  - type: dropdown
+    id: status
+    attributes:
+      label: 독서 상태
+      options:
+        - READING
+        - DONE
+        - NOT_STARTED
+        - GIVE_UP
+      default: 0
+    validations:
+      required: true
+  - type: dropdown
+    id: book_type
+    attributes:
+      label: 도서 형태
+      options:
+        - audioBook
+        - eBook
+        - paperBook
+      default: 0
+    validations:
+      required: true
+  - type: input
+    id: start_date
+    attributes:
+      label: 시작일 (선택)
+      description: YYYY-MM-DD 형식 (비워두면 오늘 날짜 자동 입력)
+      placeholder: "2026-11-28"
+  - type: input
+    id: end_date
+    attributes:
+      label: 완독일 / 중단일 (선택)
+      description: YYYY-MM-DD 형식 (DONE일 때 비워두면 오늘 날짜 자동 입력)
+      placeholder: "2026-11-28"
+  - type: input
+    id: star
+    attributes:
+      label: 평점 (선택)
+      description: 0.5 단위 (예: 4.5)
+      placeholder: "4.5"
+  - type: input
+    id: title
+    attributes:
+      label: 책 제목 (선택 — 자동 조회 실패 시 사용)
+      placeholder: "자동 조회되므로 보통 비워두셔도 됩니다"
+  - type: input
+    id: author
+    attributes:
+      label: 저자 (선택)
+      placeholder: "자동 조회되므로 보통 비워두셔도 됩니다"
+  - type: input
+    id: cover
+    attributes:
+      label: 표지 URL (선택 — 직접 지정할 때만 입력)
+      placeholder: "비워두면 자동 조회됩니다"
+  - type: input
+    id: tags
+    attributes:
+      label: 태그 (선택)
+      description: 쉼표로 구분 (예: SF, 한국소설)
+      placeholder: "SF, 한국소설"
+  - type: textarea
+    id: memo
+    attributes:
+      label: 메모 (선택)
+      description: 인상 깊은 문장이나 감상을 마크다운으로 적을 수 있습니다.
