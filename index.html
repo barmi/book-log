@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <title>Book Log — 개인 독서 기록</title>
+  <meta name="description" content="Markdown으로 관리하는 개인 서재 및 독서 기록">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="header-title-group">
+        <p class="eyebrow">PERSONAL READING ARCHIVE</p>
+        <h1>Book Log</h1>
+        <p id="dateRange" class="subtitle">독서 기록을 불러오는 중...</p>
+      </div>
+      <dl id="statsSummary" class="stats-grid" aria-label="독서 통계 요약"></dl>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="controls" aria-label="도서 검색 및 필터">
+      <div class="status-tabs" id="statusTabs" role="group" aria-label="독서 상태 필터"></div>
+
+      <div class="filter-row">
+        <label class="search-field">
+          <span class="visually-hidden">도서 검색</span>
+          <input
+            type="search"
+            id="searchInput"
+            placeholder="제목, 저자, 출판사, 태그, 메모 검색..."
+            autocomplete="off"
+          >
+        </label>
+
+        <div class="select-group">
+          <label class="select-field">
+            <span class="visually-hidden">연도 필터</span>
+            <select id="yearFilter">
+              <option value="ALL">전체 연도</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span class="visually-hidden">도서 형태 필터</span>
+            <select id="typeFilter">
+              <option value="ALL">전체 형태</option>
+              <option value="audioBook">오디오북</option>
+              <option value="eBook">전자책</option>
+              <option value="paperBook">종이책</option>
+            </select>
+          </label>
+
+          <label class="select-field">
+            <span class="visually-hidden">정렬 기준</span>
+            <select id="sortSelect">
+              <option value="default">기본 정렬 (상태·최신순)</option>
+              <option value="newest">최신 기록순</option>
+              <option value="oldest">오래된 기록순</option>
+              <option value="title">제목순</option>
+              <option value="author">저자순</option>
+            </select>
+          </label>
+        </div>
+      </div>
+
+      <p id="resultCount" class="result-count" aria-live="polite"></p>
+    </section>
+
+    <section aria-label="도서 목록">
+      <div id="bookGrid" class="book-grid"></div>
+      <p id="emptyState" class="empty-state" hidden>조건에 맞는 책이 없습니다.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p id="footerMeta">Markdown 독서 기록 기반</p>
+      <a href="https://github.com/barmi/book-log" target="_blank" rel="noopener noreferrer">GitHub Repository</a>
+    </div>
+  </footer>
+
+  <dialog id="bookDialog" class="book-dialog" closedby="any" aria-labelledby="dialogTitle">
+    <div class="dialog-content">
+      <header class="dialog-header">
+        <div class="dialog-badges" id="dialogBadges"></div>
+        <form method="dialog">
+          <button type="submit" class="dialog-close" aria-label="닫기">&times;</button>
+        </form>
+      </header>
+
+      <div class="dialog-body">
+        <img
+          id="dialogCover"
+          class="dialog-cover"
+          src=""
+          alt=""
+          width="180"
+          height="270"
+          fetchpriority="low"
+          referrerpolicy="no-referrer"
+        >
+        <div class="dialog-info">
+          <h2 id="dialogTitle"></h2>
+          <p id="dialogAuthors" class="dialog-authors"></p>
+          <dl id="dialogMeta" class="dialog-meta"></dl>
+          <section id="dialogNotesSection" class="dialog-notes" hidden>
+            <h3 class="dialog-section-title">메모</h3>
+            <div id="dialogNotes" class="markdown-body"></div>
+          </section>
+          <details id="dialogDescriptionDetails" class="dialog-description-details" hidden>
+            <summary>책 소개</summary>
+            <p id="dialogDescription" class="dialog-description"></p>
+          </details>
+          <ul id="dialogTags" class="tag-list" aria-label="태그"></ul>
+          <div class="dialog-actions">
+            <a id="dialogLink" class="external-link" href="#" target="_blank" rel="noopener noreferrer" hidden>서점 정보 보기 &rarr;</a>
+            <a id="dialogEditLink" class="external-link secondary-link" href="#" target="_blank" rel="noopener noreferrer" hidden>GitHub에서 수정</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script src="assets/app.js" defer></script>
+</body>
+</html>
