@@ -1,9 +1,17 @@
 #!/usr/bin/env python3
-"""Build data/books.json and README.md from Markdown files in books/*.md."""
+"""Build data/books.json, books/README.md, and README.md from books/**/*.md.
+
+Optional `--organize` moves Markdown files into canonical paths:
+  - DONE        -> books/<YYYY>/<YYYY-MM-DD>-<ISBN>.md
+  - READING     -> books/reading/<YYYY-MM-DD>-<ISBN>.md
+  - NOT_STARTED -> books/backlog/<ISBN>.md
+  - GIVE_UP     -> books/dropped/<YYYY-MM-DD>-<ISBN>.md
+"""
 
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import re
 from collections import Counter
@@ -18,6 +26,13 @@ STATUS_ORDER = {
     "DONE": 1,
     "NOT_STARTED": 2,
     "GIVE_UP": 3,
+}
+
+STATUS_LABELS = {
+    "DONE": "완독",
+    "READING": "읽는 중",
+    "NOT_STARTED": "읽기 전",
+    "GIVE_UP": "중단",
 }
 
 BOOK_TYPE_LABELS = {
@@ -52,36 +67,6 @@ def strip_inline_comment(value: str) -> str:
     return value.strip()
 
 
-def parse_scalar(raw: str) -> Any:
-    val = strip_inline_comment(raw).strip()
-    if not val or val in ("null", "Null", "NULL", "~"):
-        return None
-    if val == "[]":
-        return []
-    if val.startswith("[") and val.endswith("]"):
-        inner = val[1:-1].strip()
-        if not inner:
-            return []
-        return [parse_scalar(part) for part in split_inline_list(inner)]
-    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
-        quote = val[0]
-        inner = val[1:-1]
-        if quote == '"':
-            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
-        else:
-            inner = inner.replace("''", "'")
-        return inner
-    if val in ("true", "True"):
-        return True
-    if val in ("false", "False"):
-        return False
-    if re.fullmatch(r"-?\d+", val):
-        return int(val)
-    if re.fullmatch(r"-?\d+\.\d+", val):
-        return float(val)
-    return val
-
-
 def split_inline_list(text: str) -> list[str]:
     parts: list[str] = []
     buf: list[str] = []
@@ -111,6 +96,36 @@ def split_inline_list(text: str) -> list[str]:
     if buf:
         parts.append("".join(buf).strip())
     return parts
+
+
+def parse_scalar(raw: str) -> Any:
+    val = strip_inline_comment(raw).strip()
+    if not val or val in ("null", "Null", "NULL", "~"):
+        return None
+    if val == "[]":
+        return []
+    if val.startswith("[") and val.endswith("]"):
+        inner = val[1:-1].strip()
+        if not inner:
+            return []
+        return [parse_scalar(part) for part in split_inline_list(inner)]
+    if (val.startswith('"') and val.endswith('"')) or (val.startswith("'") and val.endswith("'")):
+        quote = val[0]
+        inner = val[1:-1]
+        if quote == '"':
+            inner = inner.replace('\\"', '"').replace("\\\\", "\\")
+        else:
+            inner = inner.replace("''", "'")
+        return inner
+    if val in ("true", "True"):
+        return True
+    if val in ("false", "False"):
+        return False
+    if re.fullmatch(r"-?\d+", val):
+        return int(val)
+    if re.fullmatch(r"-?\d+\.\d+", val):
+        return float(val)
+    return val
 
 
 def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
@@ -147,7 +162,6 @@ def parse_frontmatter(text: str) -> tuple[dict[str, Any], str]:
             data[key] = parse_scalar(raw_val)
             current_list_key = None
 
-    # Normalize empty list placeholders for scalar fields
     list_fields = {"authors", "translators", "tags", "collections"}
     for key, val in list(data.items()):
         if key not in list_fields and val == []:
@@ -165,7 +179,6 @@ def split_body_sections(body: str) -> tuple[str, str]:
     if desc_match:
         before = body[: desc_match.start()].strip()
         after = body[desc_match.end() :].strip()
-        # If another level-2 heading appears after 책 소개, preserve it as notes
         next_h2 = re.search(r"\n##\s+", after)
         if next_h2:
             description = after[: next_h2.start()].strip()
@@ -178,7 +191,6 @@ def split_body_sections(body: str) -> tuple[str, str]:
         notes_raw = body
         description = ""
 
-    # Strip boilerplate leading `## 메모` or `## 한줄평` heading if it's just the section wrapper
     notes_clean = re.sub(r"^##\s+(?:메모|한줄평|감상)(?:\s*/\s*메모)?\s*\n+", "", notes_raw).strip()
     return notes_clean, description
 
@@ -198,11 +210,88 @@ def as_optional_str(value: Any) -> str | None:
     return text or None
 
 
+def make_book_identifier(isbn: str | None, title: str) -> str:
+    digits = re.sub(r"[^0-9Xx]", "", isbn or "").upper()
+    if digits:
+        return digits
+    ascii_slug = re.sub(r"[^a-zA-Z0-9]+", "-", title).strip("-").lower()
+    if ascii_slug:
+        return ascii_slug[:40]
+    digest = hashlib.sha1(title.encode("utf-8")).hexdigest()[:10]
+    return f"book-{digest}"
+
+
+def canonical_relative_path(
+    status: str,
+    start_date: str | None,
+    end_date: str | None,
+    isbn: str | None,
+    title: str,
+) -> Path:
+    ident = make_book_identifier(isbn, title)
+    if status == "DONE":
+        date_str = end_date or start_date
+        folder = date_str[:4] if date_str and len(date_str) >= 4 else "undated"
+        filename = f"{date_str}-{ident}.md" if date_str else f"{ident}.md"
+        return Path(folder) / filename
+    if status == "READING":
+        filename = f"{start_date}-{ident}.md" if start_date else f"{ident}.md"
+        return Path("reading") / filename
+    if status == "GIVE_UP":
+        date_str = end_date or start_date
+        filename = f"{date_str}-{ident}.md" if date_str else f"{ident}.md"
+        return Path("dropped") / filename
+    return Path("backlog") / f"{ident}.md"
+
+
+def iter_book_markdown_files(books_dir: Path) -> list[Path]:
+    files: list[Path] = []
+    for path in sorted(books_dir.rglob("*.md")):
+        rel = path.relative_to(books_dir)
+        if any(part.startswith("_") or part.startswith(".") for part in rel.parts):
+            continue
+        if path.name.lower() == "readme.md":
+            continue
+        files.append(path)
+    return files
+
+
+def organize_markdown_files(repo_root: Path) -> int:
+    books_dir = repo_root / "books"
+    moved = 0
+    for md_path in iter_book_markdown_files(books_dir):
+        fm, _ = parse_frontmatter(md_path.read_text(encoding="utf-8"))
+        title = as_optional_str(fm.get("title")) or md_path.stem
+        status = as_optional_str(fm.get("status")) or "NOT_STARTED"
+        start_date = as_optional_str(fm.get("startDate"))
+        end_date = as_optional_str(fm.get("endDate"))
+        isbn = as_optional_str(fm.get("isbn"))
+
+        rel_target = canonical_relative_path(status, start_date, end_date, isbn, title)
+        target = books_dir / rel_target
+        if target == md_path:
+            continue
+
+        suffix = 2
+        while target.exists() and target != md_path:
+            target = target.with_name(f"{rel_target.stem}-{suffix}.md")
+            suffix += 1
+
+        target.parent.mkdir(parents=True, exist_ok=True)
+        md_path.rename(target)
+        moved += 1
+
+    # Remove empty subdirectories under books/
+    for subdir in sorted(books_dir.rglob("*"), reverse=True):
+        if subdir.is_dir() and not any(subdir.iterdir()):
+            subdir.rmdir()
+
+    return moved
+
+
 def build_from_markdown(repo_root: Path) -> dict:
     books_dir = repo_root / "books"
-    md_files = sorted(
-        p for p in books_dir.glob("*.md") if not p.name.startswith("_") and not p.name.startswith(".")
-    )
+    md_files = iter_book_markdown_files(books_dir)
 
     books: list[dict] = []
     counts_by_status: Counter[str] = Counter()
@@ -215,7 +304,10 @@ def build_from_markdown(repo_root: Path) -> dict:
         title = as_optional_str(fm.get("title")) or md_path.stem
         status = as_optional_str(fm.get("status")) or "NOT_STARTED"
         if status not in STATUS_ORDER:
-            raise ValueError(f"{md_path.name}: invalid status '{status}' (expected DONE|READING|NOT_STARTED|GIVE_UP)")
+            raise ValueError(
+                f"{md_path.relative_to(repo_root)}: invalid status '{status}' "
+                "(expected DONE|READING|NOT_STARTED|GIVE_UP)"
+            )
 
         book_type = as_optional_str(fm.get("bookType")) or "paperBook"
         start_date = as_optional_str(fm.get("startDate"))
@@ -245,15 +337,18 @@ def build_from_markdown(repo_root: Path) -> dict:
         if not description and fm.get("description"):
             description = str(fm["description"]).strip()
 
+        rel_from_repo = md_path.relative_to(repo_root).as_posix()
+        isbn = as_optional_str(fm.get("isbn")) or ""
+
         books.append(
             {
-                "id": md_path.stem,
-                "sourcePath": f"books/{md_path.name}",
+                "id": isbn or md_path.stem,
+                "sourcePath": rel_from_repo,
                 "title": title,
                 "authors": as_str_list(fm.get("authors")),
                 "translators": as_str_list(fm.get("translators")),
                 "publisher": as_optional_str(fm.get("publisher")) or "",
-                "isbn": as_optional_str(fm.get("isbn")) or "",
+                "isbn": isbn,
                 "cover": as_optional_str(fm.get("cover")) or "",
                 "link": as_optional_str(fm.get("link")) or "",
                 "pages": pages,
@@ -297,6 +392,52 @@ def build_from_markdown(repo_root: Path) -> dict:
         },
         "books": books,
     }
+
+
+def write_books_index(books_dir: Path, payload: dict) -> None:
+    """Generate books/README.md so ISBN-named files stay easy to browse on GitHub."""
+    books = payload["books"]
+    lines: list[str] = [
+        "# 도서 목록 인덱스",
+        "",
+        "> 이 파일은 `python3 scripts/build.py`로 자동 생성됩니다. 파일명은 `YYYY/YYYY-MM-DD-<ISBN>.md` 규칙을 따릅니다.",
+        "",
+    ]
+
+    def rel_link(b: dict) -> str:
+        rel = b["sourcePath"]
+        if rel.startswith("books/"):
+            rel = rel[len("books/") :]
+        return rel
+
+    def append_table(section_title: str, items: list[dict], date_header: str = "날짜") -> None:
+        if not items:
+            return
+        lines.append(f"## {section_title} ({len(items)}권)")
+        lines.append("")
+        lines.append(f"| 제목 | 저자 | 형태 | {date_header} | 파일 |")
+        lines.append("|---|---|:---:|:---:|---|")
+        for b in items:
+            link = rel_link(b)
+            authors = ", ".join(b["authors"]) or "-"
+            btype = BOOK_TYPE_LABELS.get(b["bookType"], b["bookType"])
+            date_val = b["endDate"] or b["startDate"] or "-"
+            star_str = f" (★{b['star']:.1f})" if b["star"] else ""
+            lines.append(f"| [{b['title']}]({link}){star_str} | {authors} | {btype} | {date_val} | `{link}` |")
+        lines.append("")
+
+    append_table("읽는 중", [b for b in books if b["status"] == "READING"], date_header="시작일")
+
+    done_books = [b for b in books if b["status"] == "DONE"]
+    done_years = sorted({b["year"] or "기타" for b in done_books}, reverse=True)
+    for yr in done_years:
+        yr_books = [b for b in done_books if (b["year"] or "기타") == yr]
+        append_table(f"{yr}년 완독", yr_books, date_header="완독일")
+
+    append_table("읽기 전", [b for b in books if b["status"] == "NOT_STARTED"], date_header="등록")
+    append_table("중단", [b for b in books if b["status"] == "GIVE_UP"], date_header="중단일")
+
+    (books_dir / "README.md").write_text("\n".join(lines).rstrip() + "\n", encoding="utf-8")
 
 
 def render_readme_section(payload: dict) -> str:
@@ -373,45 +514,38 @@ def update_readme(readme_path: Path, payload: dict) -> None:
 
     default_readme = f"""# Book Log
 
-`books/*.md` 마크다운 파일로 관리하는 개인 독서 기록 저장소입니다.  
+`books/` 하위 연도·상태별 마크다운 파일(`YYYY/YYYY-MM-DD-<ISBN>.md`)로 관리하는 개인 독서 기록 저장소입니다.  
 `main` 브랜치에 마크다운 파일을 추가·수정해 푸시하면 GitHub Actions가 자동으로 `data/books.json`을 빌드해 GitHub Pages에 배포합니다.
 
 - **GitHub Pages**: https://barmi.github.io/book-log/
-- **도서 마크다운 목록**: [`books/`](books/)
+- **도서 전체 인덱스**: [`books/README.md`](books/README.md)
 - **운영 및 표지 관리 가이드**: [`GUIDE.md`](GUIDE.md)
 
 {section}
 
 ## 새 책 기록 추가하기
 
-### 방법 1: 서점 링크 또는 ISBN으로 자동 생성 (추천)
-
 ```bash
-# 알라딘 / 예스24 / 교보문고 상품 페이지 URL로 표지·제목·ISBN 자동 추출
+# 1) 서점 URL로 표지·제목·ISBN 자동 추출 후 경로에 맞춰 생성
 python3 scripts/add_book.py --url "https://www.aladin.co.kr/shop/wproduct.aspx?ItemId=..." --status READING --type eBook
 
-# ISBN으로 조회 (교보문고 표지 자동 연결, ALADIN_TTB_KEY / KAKAO_REST_API_KEY 설정 시 상세 메타데이터까지 자동 입력)
+# 2) ISBN으로 생성 (교보문고 표지 자동 연결, ALADIN_TTB_KEY / KAKAO_REST_API_KEY 설정 시 전체 메타데이터 자동 입력)
 python3 scripts/add_book.py --isbn 9788954695978 --status DONE --type audioBook
 
-# 제목으로 검색해 추가
+# 3) 제목으로 검색해 추가
 python3 scripts/add_book.py --search "프로젝트 헤일메리"
 ```
 
-### 방법 2: 마크다운 파일 직접 추가/수정
-
-1. [`books/_template.md`](books/_template.md)를 복사해 `books/책-제목.md`로 저장합니다. (GitHub 웹 UI에서도 바로 작성·수정 가능)
-2. `cover`는 아래 중 편한 방식을 사용합니다.
-   - **ISBN만 알 때 (API 키 불필요)**: `https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/<ISBN13>.jpg`
-   - **서점 페이지에서 복사**: 알라딘·예스24·교보문고 표지 이미지 주소 복사
-3. 커밋 & 푸시하면 GitHub Pages가 자동으로 빌드·배포됩니다.
-
-## 로컬 빌드 및 미리보기
+## 로컬 빌드 및 파일 정리
 
 ```bash
-# books/*.md -> data/books.json & README.md 갱신
+# books/**/*.md -> data/books.json, books/README.md, README.md 갱신
 python3 scripts/build.py
 
-# 로컬 웹 서버로 확인
+# 상태/날짜 변경 후 연도·상태별 폴더로 파일 자동 이동 + 빌드
+python3 scripts/build.py --organize
+
+# 로컬 미리보기
 python3 -m http.server 8000
 ```
 """
@@ -419,15 +553,24 @@ python3 -m http.server 8000
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Build books.json and README.md from books/*.md.")
+    parser = argparse.ArgumentParser(description="Build books.json and README files from books/**/*.md.")
     parser.add_argument(
         "--repo-root",
         type=Path,
         default=Path(__file__).resolve().parent.parent,
         help="Repository root directory",
     )
-    parser.add_argument("--no-readme", action="store_true", help="Skip updating README.md")
+    parser.add_argument(
+        "--organize",
+        action="store_true",
+        help="Move Markdown files into canonical year/status folders using YYYY-MM-DD-ISBN.md",
+    )
+    parser.add_argument("--no-readme", action="store_true", help="Skip updating README.md and books/README.md")
     args = parser.parse_args()
+
+    if args.organize:
+        moved = organize_markdown_files(args.repo_root)
+        print(f"Organized {moved} Markdown file(s)")
 
     payload = build_from_markdown(args.repo_root)
 
@@ -437,11 +580,12 @@ def main() -> None:
     out_json.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
     if not args.no_readme:
+        write_books_index(args.repo_root / "books", payload)
         update_readme(args.repo_root / "README.md", payload)
 
     print(
         f"Built {payload['meta']['totalBooks']} books -> {out_json}"
-        + ("" if args.no_readme else f" and {args.repo_root / 'README.md'}")
+        + ("" if args.no_readme else f", {args.repo_root / 'books' / 'README.md'}, and {args.repo_root / 'README.md'}")
     )
 
 

@@ -10,6 +10,8 @@ import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from build import canonical_relative_path
+
 KST = timezone(timedelta(hours=9))
 
 
@@ -169,19 +171,28 @@ def migrate_db(db_path: Path, books_dir: Path, overwrite: bool = False) -> tuple
             "tags": parse_tags(raw.get("tags")),
         }
 
-        base_slug = slugify_title(book["title"])
-        slug = base_slug
+        rel_target = canonical_relative_path(
+            book["status"],
+            book["startDate"],
+            book["endDate"],
+            book["isbn"],
+            book["title"],
+        )
+        rel_key = rel_target.as_posix()
+        target = books_dir / rel_target
         suffix = 2
-        while slug in used_slugs:
-            slug = f"{base_slug}-{suffix}"
+        while rel_key in used_slugs:
+            candidate = rel_target.with_name(f"{rel_target.stem}-{suffix}.md")
+            rel_key = candidate.as_posix()
+            target = books_dir / candidate
             suffix += 1
-        used_slugs.add(slug)
+        used_slugs.add(rel_key)
 
-        target = books_dir / f"{slug}.md"
         if target.exists() and not overwrite:
             skipped += 1
             continue
 
+        target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(render_book_markdown(book), encoding="utf-8")
         written += 1
 

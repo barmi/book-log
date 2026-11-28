@@ -23,18 +23,14 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+from build import canonical_relative_path
+
 KST = timezone(timedelta(hours=9))
 USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 book-log/1.0"
 
 
 def today_kst() -> str:
     return datetime.now(tz=KST).strftime("%Y-%m-%d")
-
-
-def slugify_title(title: str) -> str:
-    cleaned = re.sub(r"\[.*?\]", "", title).strip()
-    slug = re.sub(r"[^\w가-힣]+", "-", cleaned).strip("-")
-    return slug or "untitled"
 
 
 def yaml_quote(value: str) -> str:
@@ -433,17 +429,23 @@ def main() -> None:
 
     repo_root = Path(__file__).resolve().parent.parent
     books_dir = repo_root / "books"
-    books_dir.mkdir(parents=True, exist_ok=True)
 
-    base_slug = slugify_title(book["title"])
-    target = books_dir / f"{base_slug}.md"
+    rel_target = canonical_relative_path(
+        book["status"],
+        book["startDate"] or None,
+        book["endDate"] or None,
+        book.get("isbn") or None,
+        book["title"],
+    )
+    target = books_dir / rel_target
     suffix = 2
     while target.exists():
-        target = books_dir / f"{base_slug}-{suffix}.md"
+        target = target.with_name(f"{rel_target.stem}-{suffix}.md")
         suffix += 1
 
+    target.parent.mkdir(parents=True, exist_ok=True)
     target.write_text(render_markdown(book), encoding="utf-8")
-    print(f"Created: {target}")
+    print(f"Created: {target.relative_to(repo_root)}")
 
     if not args.no_build:
         subprocess.run([sys.executable, str(repo_root / "scripts" / "build.py")], check=True)

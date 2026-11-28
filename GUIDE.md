@@ -6,10 +6,21 @@
 
 ## 1. 기본 구조와 동작 방식
 
-- **원본 데이터(Single Source of Truth)**: `books/*.md` (책 1권 = 마크다운 1파일)
-- **자동 생성 파일**: `data/books.json`, `README.md` 통계 영역
+- **원본 데이터(Single Source of Truth)**: `books/` 하위 연도·상태별 마크다운 파일 (책 1권 = 1파일, 100% ASCII 파일명)
+  ```text
+  books/
+  ├── README.md                              # 자동 생성되는 전체 도서 인덱스 (제목·저자·링크)
+  ├── _template.md                           # 새 책 작성용 템플릿 (빌드 제외)
+  ├── 2026/2026-11-28-9788937460777.md       # 연도별 완독 도서 (YYYY/YYYY-MM-DD-ISBN.md)
+  ├── 2025/...
+  ├── 2024/...
+  ├── reading/2026-08-01-9788925588711.md    # 읽는 중인 책
+  ├── backlog/9791190776752.md               # 읽기 전 책
+  └── dropped/2026-01-19-9791191114768.md    # 중단한 책
+  ```
+- **자동 생성 파일**: `data/books.json`, `books/README.md`, `README.md` 통계 영역
 - **자동 배포**: `main` 브랜치에 푸시하면 `.github/workflows/pages.yml`이 자동으로 `python3 scripts/build.py --no-readme`를 실행한 뒤 `https://barmi.github.io/book-log/`에 배포합니다.
-  - 따라서 GitHub 웹 UI나 모바일 앱에서 `books/*.md`만 직접 수정·추가해도 사이트가 자동 갱신됩니다.
+  - `build.py`는 `books/**/*.md`를 재귀 탐색하므로, GitHub 웹 UI에서 `reading/` 안의 파일을 완독으로 수정하기만 해도 사이트는 즉시 반영됩니다. 나중에 로컬에서 `python3 scripts/build.py --organize`를 한 번 실행하면 파일도 해당 연도 폴더로 자동 이동됩니다.
 
 ---
 
@@ -95,7 +106,10 @@ tags:
 
 ## 4. 오래 잘 관리하기 위한 운영 팁
 
-1. **파일명 규칙**: `books/책-제목.md`처럼 평면 구조로 유지하면 상태가 `NOT_STARTED → READING → DONE`으로 바뀔 때 파일을 옮길 필요가 없어 링크와 Git 히스토리가 깔끔하게 유지됩니다.
+1. **폴더·파일명 규칙 & 자동 정리**:
+   - 완독은 `books/<YYYY>/<YYYY-MM-DD>-<ISBN>.md`, 읽는 중은 `books/reading/`, 읽기 전은 `books/backlog/`, 중단은 `books/dropped/`에 둡니다.
+   - 한글 인코딩 깨짐이 없고 Git 로그와 URL이 깔끔하며, 제목으로 찾고 싶을 때는 자동 생성되는 [`books/README.md`](books/README.md) 인덱스를 보면 됩니다.
+   - 읽는 중(`reading/`) 책을 완독(`DONE`)으로 바꾼 뒤 `python3 scripts/build.py --organize`를 실행하면 파일이 `books/<연도>/`로 자동 이동하고 인덱스도 함께 갱신됩니다.
 2. **상태 업데이트 루틴**:
    - 읽기 시작할 때: `status: "READING"`, `startDate: "YYYY-MM-DD"`
    - 완독했을 때: `status: "DONE"`, `endDate: "YYYY-MM-DD"`, `star`와 `## 메모` 추가
