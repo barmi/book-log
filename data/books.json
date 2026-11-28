@@ -4,21 +4,21 @@
     "updatedAt": "2026-11-28",
     "dateRange": {
       "start": "2023-12-30",
-      "end": "2026-11-28"
+      "end": "2026-11-25"
     },
-    "totalBooks": 63,
+    "totalBooks": 65,
     "countsByStatus": {
-      "DONE": 54,
+      "DONE": 56,
       "NOT_STARTED": 3,
       "GIVE_UP": 4,
       "READING": 2
     },
     "countsByType": {
-      "eBook": 13,
-      "audioBook": 50
+      "eBook": 14,
+      "audioBook": 51
     },
     "countsByYear": {
-      "2026": 20,
+      "2026": 22,
       "2025": 19,
       "2024": 15
     },
@@ -135,8 +135,31 @@
       ]
     },
     {
+      "id": "9791139723731",
+      "sourcePath": "books/2026/2026-11-25-9791139723731.md",
+      "title": "시지프 신화",
+      "authors": [
+        "알베르 카뮈"
+      ],
+      "translators": [],
+      "publisher": "현대지성",
+      "isbn": "9791139723731",
+      "cover": "https://search1.kakaocdn.net/thumb/R120x174.q85/?fname=http%3A%2F%2Ft1.daumcdn.net%2Flbook%2Fimage%2F6925487%3Ftimestamp%3D20261127121109",
+      "link": "https://search.daum.net/search?w=bookpage&bookId=6925487&q=%EC%8B%9C%EC%A7%80%ED%94%84+%EC%8B%A0%ED%99%94",
+      "pages": null,
+      "bookType": "audioBook",
+      "status": "DONE",
+      "startDate": "2026-11-12",
+      "endDate": "2026-11-25",
+      "year": "2026",
+      "star": null,
+      "notes": "## 메모",
+      "description": "이 침묵과 충돌하는 인간의 갈망을 ‘부조리’라 부른다. 만약 우리가 이유도 목적도 없이, 그저 무의미한 세상에 던져진 존재라면, 과연 이 삶은 계속 살아갈 만한 가치가 있는 걸까? 그렇다면, 우리는 어떻게 살아야 하는가? 『시지프 신화』는 바로 이 질문에 정면으로 맞서며, 절망에 잠식되지 않고도 삶을 견디는 놀라운 방식에 대해 이야기한다. 그 방식은 뜻밖에도, ‘희망’이 아니라 ‘반항’이다. 왜 반항인가? 어떻게 살아내라는 것인가? 카뮈는 이 책을 통해",
+      "tags": []
+    },
+    {
       "id": "9791139721973",
-      "sourcePath": "books/2026/2026-11-28-9791139721973.md",
+      "sourcePath": "books/2026/2026-11-11-9791139721973.md",
       "title": "오디세이아",
       "authors": [
         "호메로스"
@@ -152,7 +175,7 @@
       "bookType": "audioBook",
       "status": "DONE",
       "startDate": null,
-      "endDate": "2026-11-28",
+      "endDate": "2026-11-11",
       "year": "2026",
       "star": null,
       "notes": "",
@@ -171,6 +194,27 @@
         "고전문학",
         "서양고전문학"
       ]
+    },
+    {
+      "id": "9788972597001",
+      "sourcePath": "books/2026/2026-11-03-9788972597001.md",
+      "title": "체 게바라",
+      "authors": [],
+      "translators": [],
+      "publisher": "",
+      "isbn": "9788972597001",
+      "cover": "https://contents.kyobobook.co.kr/sih/fit-in/458x0/pdt/9788972597001.jpg",
+      "link": "",
+      "pages": null,
+      "bookType": "eBook",
+      "status": "DONE",
+      "startDate": "2026-11-02",
+      "endDate": "2026-11-03",
+      "year": "2026",
+      "star": null,
+      "notes": "## 메모",
+      "description": "",
+      "tags": []
     },
     {
       "id": "9791141601638",
